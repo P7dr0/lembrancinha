@@ -10,14 +10,15 @@ use App\Security;
             <p class="eyebrow">100% gratuito · Sem cadastro para quem recebe</p>
             <h1>Conte a história de vocês num presente que emociona.</h1>
             <p class="hero-lead">
-                Monte pelo celular uma <strong>Retrospectiva Animada</strong> com as fotos de vocês,
-                a música do casal, o céu da noite em que tudo começou, quiz e uma carta num envelope interativo.
+                Monte pelo celular uma <strong>Retrospectiva em Stories</strong> ou um <strong>Álbum Interativo em Livro 3D</strong>
+                com fotos, música do YouTube, vitrola, pote de motivos, céu daquela noite e carta lacrada.
                 Entregue por link ou QR Code — de graça, para sempre.
             </p>
 
             <div class="hero-actions">
-                <a href="/criar" id="cta-create-hero" class="btn btn-primary btn-lg">Criar nossa retrospectiva</a>
-                <a href="/p/exemplo" id="cta-demo-hero" class="btn btn-secondary btn-lg">Ver exemplo real</a>
+                <a href="/criar" id="cta-create-hero" class="btn btn-primary btn-lg">Criar grátis agora</a>
+                <a href="/p/album-exemplo" id="cta-album-demo" class="btn btn-secondary btn-lg">Folhear Livro 3D</a>
+                <a href="/p/exemplo" id="cta-demo-hero" class="btn btn-ghost btn-lg">Ver Stories</a>
             </div>
 
             <dl class="hero-meta">
@@ -26,12 +27,12 @@ use App\Security;
                     <dd>R$ 0,00</dd>
                 </div>
                 <div>
-                    <dt>Entrega</dt>
-                    <dd>Link + QR Code</dd>
+                    <dt>Formatos</dt>
+                    <dd>Stories &amp; Livro 3D</dd>
                 </div>
                 <div>
-                    <dt>Em breve</dt>
-                    <dd>Álbum Livro 3D</dd>
+                    <dt>Entrega</dt>
+                    <dd>Link + QR Code</dd>
                 </div>
             </dl>
         </div>

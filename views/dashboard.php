@@ -29,7 +29,9 @@ use App\Security;
             <article class="gift-card" data-gift-slug="<?= Security::e($gift['slug']) ?>">
                 <a href="/p/<?= Security::e($gift['slug']) ?>" class="gift-card-cover">
                     <img src="<?= Security::e($cover) ?>" alt="<?= Security::e($gift['partner_a'] . ' & ' . $gift['partner_b']) ?>" loading="lazy">
-                    <span class="gift-theme-pill"><?= Security::e(ucfirst((string) $gift['theme'])) ?></span>
+                    <span class="gift-theme-pill">
+                        <?= ($gift['format'] ?? 'retrospectiva') === 'album' ? 'Livro 3D' : 'Stories' ?> · <?= Security::e(ucfirst((string) $gift['theme'])) ?>
+                    </span>
                 </a>
                 <div class="gift-card-body">
                     <p class="gift-card-meta">

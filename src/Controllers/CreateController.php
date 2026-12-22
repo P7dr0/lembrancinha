@@ -197,7 +197,7 @@ final class CreateController
 
     private function canManage(array $gift): bool
     {
-        if (($gift['slug'] ?? '') === 'exemplo') {
+        if (in_array($gift['slug'] ?? '', ['exemplo', 'album-exemplo'], true)) {
             return false;
         }
         $userId = $this->auth->id();
@@ -221,6 +221,11 @@ final class CreateController
      */
     private function validateAndSanitize(array $input): array
     {
+        $format = (string) ($input['format'] ?? 'retrospectiva');
+        if (!in_array($format, ['retrospectiva', 'album'], true)) {
+            $format = 'retrospectiva';
+        }
+
         $partnerA = trim((string) ($input['partner_a'] ?? ''));
         $partnerB = trim((string) ($input['partner_b'] ?? ''));
         $title = trim((string) ($input['title'] ?? 'Nossa História'));
@@ -286,8 +291,42 @@ final class CreateController
             }
         }
 
+        // Sanitize Album 3D widgets
+        $albumInput = is_array($input['album'] ?? null) ? $input['album'] : [];
+        $reasons = [];
+        if (is_array($albumInput['reasons'] ?? null)) {
+            foreach (array_slice($albumInput['reasons'], 0, 15) as $r) {
+                $clean = mb_substr(trim((string) $r), 0, 220);
+                if ($clean !== '') {
+                    $reasons[] = $clean;
+                }
+            }
+        }
+
+        $openWhen = [];
+        if (is_array($albumInput['open_when'] ?? null)) {
+            foreach (array_slice($albumInput['open_when'], 0, 6) as $ow) {
+                if (!is_array($ow)) {
+                    continue;
+                }
+                $lbl = mb_substr(trim((string) ($ow['label'] ?? '')), 0, 90);
+                $msg = mb_substr(trim((string) ($ow['message'] ?? '')), 0, 800);
+                if ($lbl !== '' && $msg !== '') {
+                    $openWhen[] = ['label' => $lbl, 'message' => $msg];
+                }
+            }
+        }
+
+        $propIn = is_array($albumInput['proposal'] ?? null) ? $albumInput['proposal'] : [];
+        $proposal = [
+            'enabled' => !empty($propIn['enabled']),
+            'question' => mb_substr(trim((string) ($propIn['question'] ?? '')), 0, 180),
+            'yes_message' => mb_substr(trim((string) ($propIn['yes_message'] ?? '')), 0, 240),
+        ];
+
         return [
             'data' => [
+                'format' => $format,
                 'theme' => $theme,
                 'title' => mb_substr($title !== '' ? $title : 'Nossa História', 0, 160),
                 'partner_a' => mb_substr($partnerA, 0, 80),
@@ -298,6 +337,11 @@ final class CreateController
                 'music_title' => mb_substr($musicTitle, 0, 160),
                 'letter' => mb_substr($letter, 0, 5000),
                 'quiz' => $quiz,
+                'album' => [
+                    'reasons' => $reasons,
+                    'open_when' => $openWhen,
+                    'proposal' => $proposal,
+                ],
             ],
             'photos' => $photos,
         ];

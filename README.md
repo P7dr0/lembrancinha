@@ -15,6 +15,11 @@ Plataforma **100% gratuita** em **PHP 8.2+ puro** para criar e compartilhar pres
 - **Storage plugável (Local ou Cloudflare R2)**: driver `R2Storage` implementado com **AWS Signature Version 4 em PHP puro** (zero Composer, egress gratuito).
 - **Proteção anti-abuso**: rate-limiting persistido no banco (`rate_limits`) para login, uploads e criação + integração pronta com **Cloudflare Turnstile** via variáveis de ambiente.
 
+### Fase 3 — Álbum Interativo (Livro 3D) & Micro-Interações
+- **Motor de Livro 3D (`/p/{slug}` com `format=album`)**: páginas que viram em 3D (clique, swipe ou teclado) com som sutil de folha sintetizado via **Web Audio API** (zero arquivos de áudio externos).
+- **Widgets exclusivos**: capa dura com moldura em arco dourado, sumário clicável, contador ao vivo, **Vitrola** com disco de vinil girando sincronizado ao YouTube, céu daquela noite, fotos em polaroid com washi tape, **Pote de Motivos** com rolha interativa, **Cartas “Abra quando...”**, **Carta lacrada com cera** e página **“Aceita?”** (com botão “Não” que foge e confetes no “Sim”).
+- Exemplo pronto: `http://localhost:8080/p/album-exemplo`.
+
 ## Como rodar localmente
 
 Requisitos: **PHP 8.2+** com extensões `pdo_sqlite` (ou `pdo_mysql`) e `fileinfo`.
@@ -25,7 +30,8 @@ php -S 0.0.0.0:8080 -t public public/router.php
 
 Acesse:
 - Landing page: `http://localhost:8080/`
-- Exemplo real pré-populado: `http://localhost:8080/p/exemplo`
+- Exemplo Stories: `http://localhost:8080/p/exemplo`
+- Exemplo Livro 3D: `http://localhost:8080/p/album-exemplo`
 - Criar presente: `http://localhost:8080/criar`
 - Entrar / Cadastrar: `http://localhost:8080/entrar` · `http://localhost:8080/cadastrar`
 

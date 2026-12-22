@@ -6,21 +6,24 @@ use App\Security;
 
 $isEdit = !empty($editGift);
 $g = $editGift ?? [];
+$defaultFormat = ($_GET['formato'] ?? '') === 'album' ? 'album' : 'retrospectiva';
+$selectedFormat = (string) ($g['format'] ?? $defaultFormat);
 $selectedTheme = (string) ($g['theme'] ?? 'vinho');
 $musicUrl = !empty($g['music_id']) ? 'https://www.youtube.com/watch?v=' . $g['music_id'] : '';
 $initialPhotos = json_encode($g['photos'] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 $initialQuiz = json_encode($g['quiz'] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+$initialAlbum = json_encode($g['album'] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 $submitUrl = $isEdit ? '/api/gifts/' . rawurlencode((string) $g['slug']) : '/api/gifts';
 ?>
 <section class="wizard-page">
     <div class="container">
         <div class="section-head" style="margin-bottom:1.75rem;">
-            <p class="eyebrow"><?= $isEdit ? 'Modo edição · Mesmo link e QR Code' : 'Criação gratuita · Retrospectiva em Stories' ?></p>
+            <p class="eyebrow"><?= $isEdit ? 'Modo edição · Mesmo link e QR Code' : 'Criação gratuita · Stories ou Livro 3D' ?></p>
             <h1><?= $isEdit ? 'Editar presente' : 'Monte a história de vocês' ?></h1>
             <p class="section-sub">
                 <?= $isEdit
-                    ? 'Atualize fotos, textos, música ou quiz. O link e o QR Code continuam exatamente os mesmos.'
-                    : 'Preencha passo a passo e acompanhe a prévia ao vivo. Ao final, seu link e QR Code saem na hora.' ?>
+                    ? 'Atualize fotos, textos, música ou widgets. O link e o QR Code continuam exatamente os mesmos.'
+                    : 'Escolha o formato, preencha passo a passo e acompanhe a prévia ao vivo. Link e QR Code saem na hora.' ?>
             </p>
         </div>
 
@@ -31,7 +34,7 @@ $submitUrl = $isEdit ? '/api/gifts/' . rawurlencode((string) $g['slug']) : '/api
                     <button type="button" data-step="1" aria-label="Etapa 2: Música"></button>
                     <button type="button" data-step="2" aria-label="Etapa 3: Fotos"></button>
                     <button type="button" data-step="3" aria-label="Etapa 4: Carta"></button>
-                    <button type="button" data-step="4" aria-label="Etapa 5: Quiz e Publicar"></button>
+                    <button type="button" data-step="4" aria-label="Etapa 5: Extras e Publicar"></button>
                 </div>
 
                 <div id="wizard-error" class="alert-error" hidden></div>
@@ -42,10 +45,25 @@ $submitUrl = $isEdit ? '/api/gifts/' . rawurlencode((string) $g['slug']) : '/api
                     data-submit-url="<?= Security::e($submitUrl) ?>"
                     data-is-edit="<?= $isEdit ? '1' : '0' ?>">
 
-                    <!-- Step 1: Couple & Theme -->
+                    <!-- Step 1: Format, Couple & Theme -->
                     <div class="step-panel is-active" data-panel="0">
                         <p class="eyebrow">Etapa 1 de 5</p>
-                        <h2>Quem são vocês?</h2>
+                        <h2>Formato e história do casal</h2>
+
+                        <div class="field">
+                            <label>Escolha o formato do presente</label>
+                            <div class="format-picker" id="format-picker">
+                                <button type="button" class="format-option <?= $selectedFormat === 'retrospectiva' ? 'is-selected' : '' ?>" data-format="retrospectiva">
+                                    <strong>Retrospectiva (Stories)</strong>
+                                    <span>Stories animados em tela cheia com música e quiz</span>
+                                </button>
+                                <button type="button" class="format-option <?= $selectedFormat === 'album' ? 'is-selected' : '' ?>" data-format="album">
+                                    <strong>Álbum Interativo (Livro 3D)</strong>
+                                    <span>Páginas que viram em 3D, vitrola, pote de motivos e “Aceita?”</span>
+                                </button>
+                            </div>
+                            <input type="hidden" id="format" name="format" value="<?= Security::e($selectedFormat) ?>">
+                        </div>
 
                         <div class="form-grid">
                             <div class="field">
@@ -148,17 +166,52 @@ $submitUrl = $isEdit ? '/api/gifts/' . rawurlencode((string) $g['slug']) : '/api
                         </div>
                     </div>
 
-                    <!-- Step 5: Quiz & Publish -->
+                    <!-- Step 5: Quiz (Stories) or Album Widgets (Livro 3D) & Publish -->
                     <div class="step-panel" data-panel="4">
                         <p class="eyebrow">Etapa 5 de 5</p>
-                        <h2>Quiz do casal (opcional)</h2>
-                        <p class="section-sub" style="margin-bottom:1.25rem;">
-                            Crie até 3 perguntas divertidas sobre a história de vocês para deixar a retrospectiva ainda mais interativa.
-                        </p>
 
-                        <div id="quiz-list"></div>
+                        <div id="stories-extras-panel" <?= $selectedFormat === 'album' ? 'hidden' : '' ?>>
+                            <h2>Quiz do casal (opcional)</h2>
+                            <p class="section-sub" style="margin-bottom:1.25rem;">
+                                Crie até 3 perguntas divertidas sobre a história de vocês para deixar a retrospectiva ainda mais interativa.
+                            </p>
+                            <div id="quiz-list"></div>
+                            <button type="button" class="btn btn-secondary btn-sm" id="add-quiz-btn">+ Adicionar pergunta</button>
+                        </div>
 
-                        <button type="button" class="btn btn-secondary btn-sm" id="add-quiz-btn">+ Adicionar pergunta</button>
+                        <div id="album-extras-panel" <?= $selectedFormat === 'album' ? '' : 'hidden' ?>>
+                            <h2>Páginas interativas do Álbum 3D</h2>
+                            <p class="section-sub" style="margin-bottom:1.25rem;">
+                                Personalize o Pote de Motivos, as cartas “Abra quando...” e a página especial “Aceita?”.
+                            </p>
+
+                            <div class="field">
+                                <label for="album_reasons">Pote de Motivos (um motivo por linha)</label>
+                                <textarea id="album_reasons" class="textarea" rows="4" placeholder="O jeito como você sorri pela manhã&#10;Seu abraço no fim do dia&#10;Como você transforma qualquer momento simples em especial"></textarea>
+                                <p class="field-hint">Cada linha vira um bilhetinho sorteado ao estourar a rolha do pote.</p>
+                            </div>
+
+                            <div class="field">
+                                <label>Cartas “Abra quando...” (opcional)</label>
+                                <div id="open-when-list"></div>
+                                <button type="button" class="btn btn-secondary btn-sm" id="add-open-when-btn">+ Adicionar carta “Abra quando...”</button>
+                            </div>
+
+                            <div class="quiz-card">
+                                <label style="display:flex; align-items:center; gap:0.5rem; font-weight:600; cursor:pointer; margin-bottom:0.75rem;">
+                                    <input type="checkbox" id="proposal_enabled" checked>
+                                    Incluir página interativa “Aceita?” (com botão Não que foge)
+                                </label>
+                                <div class="field">
+                                    <label for="proposal_question">Pergunta</label>
+                                    <input type="text" id="proposal_question" class="input" value="Aceita continuar escrevendo esse livro comigo para sempre?" maxlength="180">
+                                </div>
+                                <div class="field" style="margin-bottom:0;">
+                                    <label for="proposal_yes">Mensagem quando clicar em “Sim”</label>
+                                    <input type="text" id="proposal_yes" class="input" value="Sabia que você ia dizer sim! Te amo muito ♥" maxlength="240">
+                                </div>
+                            </div>
+                        </div>
 
                         <?php if (!$isEdit && !empty($turnstileSiteKey)): ?>
                         <div class="field" style="margin-top:1.25rem;">
@@ -203,7 +256,7 @@ $submitUrl = $isEdit ? '/api/gifts/' . rawurlencode((string) $g['slug']) : '/api
                         </div>
                     </div>
                 </div>
-                <p class="preview-caption">Prévia ao vivo da capa da retrospectiva</p>
+                <p class="preview-caption" id="preview-format-caption">Prévia ao vivo da capa</p>
             </aside>
         </div>
     </div>
@@ -212,5 +265,6 @@ $submitUrl = $isEdit ? '/api/gifts/' . rawurlencode((string) $g['slug']) : '/api
 <script>
     window.__INITIAL_PHOTOS__ = <?= $initialPhotos ?>;
     window.__INITIAL_QUIZ__ = <?= $initialQuiz ?>;
+    window.__INITIAL_ALBUM__ = <?= $initialAlbum ?>;
 </script>
 <script src="/assets/js/creator.js"></script>

@@ -147,6 +147,92 @@
         }
     });
 
+    const formatInput = document.getElementById('format');
+    const storiesExtrasPanel = document.getElementById('stories-extras-panel');
+    const albumExtrasPanel = document.getElementById('album-extras-panel');
+    const albumReasonsInput = document.getElementById('album_reasons');
+    const openWhenList = document.getElementById('open-when-list');
+    const addOpenWhenBtn = document.getElementById('add-open-when-btn');
+    const proposalEnabledInput = document.getElementById('proposal_enabled');
+    const proposalQuestionInput = document.getElementById('proposal_question');
+    const proposalYesInput = document.getElementById('proposal_yes');
+    const previewFormatCaption = document.getElementById('preview-format-caption');
+
+    const initialAlbum = (window.__INITIAL_ALBUM__ && typeof window.__INITIAL_ALBUM__ === 'object') ? window.__INITIAL_ALBUM__ : {};
+    const openWhenItems = Array.isArray(initialAlbum.open_when)
+        ? initialAlbum.open_when.map((x) => ({ label: x.label || '', message: x.message || '' }))
+        : [];
+
+    if (albumReasonsInput && Array.isArray(initialAlbum.reasons) && initialAlbum.reasons.length > 0) {
+        albumReasonsInput.value = initialAlbum.reasons.join('\n');
+    }
+    if (initialAlbum.proposal && typeof initialAlbum.proposal === 'object') {
+        if (proposalEnabledInput) proposalEnabledInput.checked = Boolean(initialAlbum.proposal.enabled);
+        if (proposalQuestionInput && initialAlbum.proposal.question) proposalQuestionInput.value = initialAlbum.proposal.question;
+        if (proposalYesInput && initialAlbum.proposal.yes_message) proposalYesInput.value = initialAlbum.proposal.yes_message;
+    }
+
+    function syncFormatUI() {
+        const fmt = formatInput ? formatInput.value : 'retrospectiva';
+        if (storiesExtrasPanel) storiesExtrasPanel.hidden = fmt === 'album';
+        if (albumExtrasPanel) albumExtrasPanel.hidden = fmt !== 'album';
+        if (previewFormatCaption) {
+            previewFormatCaption.textContent = fmt === 'album'
+                ? 'Prévia ao vivo · Álbum Interativo (Livro 3D)'
+                : 'Prévia ao vivo · Retrospectiva em Stories';
+        }
+    }
+
+    document.querySelectorAll('#format-picker .format-option').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('#format-picker .format-option').forEach((b) => b.classList.remove('is-selected'));
+            btn.classList.add('is-selected');
+            if (formatInput) formatInput.value = btn.getAttribute('data-format') || 'retrospectiva';
+            syncFormatUI();
+        });
+    });
+
+    function renderOpenWhen() {
+        if (!openWhenList) return;
+        openWhenList.innerHTML = '';
+        openWhenItems.forEach((item, idx) => {
+            const card = document.createElement('div');
+            card.className = 'quiz-card';
+            card.innerHTML = `
+                <div class="quiz-header">
+                    <strong>Carta ${idx + 1}</strong>
+                    <button type="button" class="btn btn-ghost btn-sm" data-rm-ow="${idx}">Remover</button>
+                </div>
+                <div class="field">
+                    <input type="text" class="input" placeholder="Ex: Quando estiver com saudade" value="${escapeAttr(item.label)}" data-ow-lbl="${idx}">
+                </div>
+                <div class="field" style="margin-bottom:0;">
+                    <textarea class="textarea" style="min-height:78px;" placeholder="Mensagem guardada dentro do envelope..." data-ow-msg="${idx}">${escapeAttr(item.message)}</textarea>
+                </div>
+            `;
+            card.querySelector(`[data-rm-ow="${idx}"]`).addEventListener('click', () => {
+                openWhenItems.splice(idx, 1);
+                renderOpenWhen();
+            });
+            card.querySelector(`[data-ow-lbl="${idx}"]`).addEventListener('input', (e) => {
+                openWhenItems[idx].label = e.target.value;
+            });
+            card.querySelector(`[data-ow-msg="${idx}"]`).addEventListener('input', (e) => {
+                openWhenItems[idx].message = e.target.value;
+            });
+            openWhenList.appendChild(card);
+        });
+        if (addOpenWhenBtn) addOpenWhenBtn.hidden = openWhenItems.length >= 5;
+    }
+
+    if (addOpenWhenBtn) {
+        addOpenWhenBtn.addEventListener('click', () => {
+            if (openWhenItems.length >= 5) return;
+            openWhenItems.push({ label: '', message: '' });
+            renderOpenWhen();
+        });
+    }
+
     // Theme picker
     document.querySelectorAll('#theme-picker .theme-option').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -388,7 +474,11 @@
 
         try {
             const turnstileEl = form.querySelector('input[name="cf-turnstile-response"]');
+            const reasonsLines = albumReasonsInput
+                ? albumReasonsInput.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)
+                : [];
             const payload = {
+                format: formatInput ? formatInput.value : 'retrospectiva',
                 partner_a: partnerAInput.value.trim(),
                 partner_b: partnerBInput.value.trim(),
                 title: titleInput.value.trim() || 'Nossa História',
@@ -400,6 +490,15 @@
                 letter: letterInput.value.trim(),
                 photos: uploadedPhotos,
                 quiz: quizItems,
+                album: {
+                    reasons: reasonsLines,
+                    open_when: openWhenItems,
+                    proposal: {
+                        enabled: proposalEnabledInput ? proposalEnabledInput.checked : false,
+                        question: proposalQuestionInput ? proposalQuestionInput.value.trim() : '',
+                        yes_message: proposalYesInput ? proposalYesInput.value.trim() : '',
+                    },
+                },
                 turnstile_token: turnstileEl ? turnstileEl.value : '',
             };
 
@@ -425,7 +524,9 @@
         }
     });
 
+    syncFormatUI();
     renderPhotos();
     renderQuiz();
+    renderOpenWhen();
     updatePreview();
 })();

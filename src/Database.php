@@ -47,6 +47,7 @@ final class Database
         self::$pdo = $pdo;
         self::migrate($pdo, $driver);
         self::seedDemoIfMissing($pdo);
+        self::seedAlbumDemoIfMissing($pdo);
 
         return self::$pdo;
     }
@@ -93,6 +94,7 @@ final class Database
                 music_title VARCHAR(160) NOT NULL DEFAULT '',
                 letter TEXT NOT NULL,
                 quiz_json TEXT NOT NULL,
+                album_json TEXT NOT NULL DEFAULT '{}',
                 status VARCHAR(24) NOT NULL DEFAULT 'published',
                 views_count INTEGER NOT NULL DEFAULT 0,
                 created_at VARCHAR(32) NOT NULL,
@@ -100,8 +102,9 @@ final class Database
             )
         ");
 
-        // Safe migration for existing Phase 1 databases without user_id column
-        self::ensureGiftsUserIdColumn($pdo, $driver);
+        // Safe migrations for existing databases
+        self::ensureGiftsColumn($pdo, $driver, 'user_id', 'INTEGER NULL', 'INT UNSIGNED NULL AFTER id');
+        self::ensureGiftsColumn($pdo, $driver, 'album_json', "TEXT NOT NULL DEFAULT '{}'", 'TEXT NULL AFTER quiz_json');
 
         $pdo->exec("
             CREATE TABLE IF NOT EXISTS gift_media (
@@ -117,20 +120,20 @@ final class Database
         ");
     }
 
-    private static function ensureGiftsUserIdColumn(PDO $pdo, string $driver): void
+    private static function ensureGiftsColumn(PDO $pdo, string $driver, string $name, string $sqliteDef, string $mysqlDef): void
     {
         if ($driver === 'sqlite') {
             $cols = $pdo->query('PRAGMA table_info(gifts)')->fetchAll();
             foreach ($cols as $col) {
-                if (($col['name'] ?? '') === 'user_id') {
+                if (($col['name'] ?? '') === $name) {
                     return;
                 }
             }
-            $pdo->exec('ALTER TABLE gifts ADD COLUMN user_id INTEGER NULL');
+            $pdo->exec("ALTER TABLE gifts ADD COLUMN {$name} {$sqliteDef}");
         } else {
-            $stmt = $pdo->query("SHOW COLUMNS FROM gifts LIKE 'user_id'");
+            $stmt = $pdo->query("SHOW COLUMNS FROM gifts LIKE '{$name}'");
             if (!$stmt->fetch()) {
-                $pdo->exec('ALTER TABLE gifts ADD COLUMN user_id INT UNSIGNED NULL AFTER id');
+                $pdo->exec("ALTER TABLE gifts ADD COLUMN {$name} {$mysqlDef}");
             }
         }
     }
@@ -217,6 +220,114 @@ final class Database
             VALUES (:gift_id, :file_url, :caption, :moment_date, :order_index, :created_at)
         ');
 
+        foreach ($photos as $idx => $photo) {
+            $mediaStmt->execute([
+                'gift_id' => $giftId,
+                'file_url' => $photo['file_url'],
+                'caption' => $photo['caption'],
+                'moment_date' => $photo['moment_date'],
+                'order_index' => $idx,
+                'created_at' => $now,
+            ]);
+        }
+    }
+
+    private static function seedAlbumDemoIfMissing(PDO $pdo): void
+    {
+        $stmt = $pdo->prepare('SELECT id FROM gifts WHERE slug = :slug LIMIT 1');
+        $stmt->execute(['slug' => 'album-exemplo']);
+        if ($stmt->fetch()) {
+            return;
+        }
+
+        $now = gmdate('Y-m-d H:i:s');
+        $album = [
+            'reasons' => [
+                'O jeito como você ri de olhos fechados quando algo te surpreende.',
+                'A paz que eu sinto só de encostar a cabeça no seu ombro no fim do dia.',
+                'Como você transforma qualquer café simples no melhor programa da semana.',
+                'A forma carinhosa com que você cuida de quem ama.',
+                'Porque com você, até o silêncio é confortável e bonito.',
+            ],
+            'open_when' => [
+                [
+                    'label' => 'Quando estiver com saudade',
+                    'message' => 'Feche os olhos por cinco segundos e lembra do nosso último abraço demorado. Eu provavelmente estou pensando em você agora mesmo.',
+                ],
+                [
+                    'label' => 'Num dia difícil',
+                    'message' => 'Respira fundo, amor. Você não precisa carregar tudo sozinha — eu estou aqui, do seu lado, para dividir o peso e celebrar quando passar.',
+                ],
+                [
+                    'label' => 'Quando quiser sorrir',
+                    'message' => 'Lembra daquela vez em que a gente errou o caminho e acabou descobrindo a melhor vista da viagem? Meu lugar favorito sempre vai ser perdido com você.',
+                ],
+            ],
+            'proposal' => [
+                'enabled' => true,
+                'question' => 'Aceita continuar escrevendo esse livro comigo por muitos e muitos anos?',
+                'yes_message' => 'Sabia que você ia dizer sim! Prometo cuidar da nossa história todos os dias ♥',
+            ],
+        ];
+
+        $letter = "Meu amor,\n\nGuardei neste pequeno livro algumas das páginas que mais aquecem o meu coração.\n\nCada foto, cada música e cada motivo aqui dentro é só um lembrete de como eu tenho sorte de dividir a vida com você.\n\nQue a gente nunca perca a vontade de colecionar capítulos novos juntos.\n\nPara sempre seu,\nLucas";
+
+        $insert = $pdo->prepare('
+            INSERT INTO gifts (
+                slug, edit_token, format, theme, title, partner_a, partner_b,
+                start_date, city, music_provider, music_id, music_title,
+                letter, quiz_json, album_json, status, views_count, created_at, updated_at
+            ) VALUES (
+                :slug, :edit_token, :format, :theme, :title, :partner_a, :partner_b,
+                :start_date, :city, :music_provider, :music_id, :music_title,
+                :letter, :quiz_json, :album_json, :status, 0, :created_at, :updated_at
+            )
+        ');
+
+        $insert->execute([
+            'slug' => 'album-exemplo',
+            'edit_token' => bin2hex(random_bytes(16)),
+            'format' => 'album',
+            'theme' => 'vinho',
+            'title' => 'Nosso Livro de Memórias',
+            'partner_a' => 'Lucas',
+            'partner_b' => 'Marina',
+            'start_date' => '2024-06-12T19:30',
+            'city' => 'Florianópolis, Brasil',
+            'music_provider' => 'youtube',
+            'music_id' => 'GxldQ9eX2wo',
+            'music_title' => 'Until I Found You — Stephen Sanchez',
+            'letter' => $letter,
+            'quiz_json' => '[]',
+            'album_json' => json_encode($album, JSON_UNESCAPED_UNICODE),
+            'status' => 'published',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $giftId = (int) $pdo->lastInsertId();
+        $photos = [
+            [
+                'file_url' => '/assets/demo/sunset.webp',
+                'caption' => 'Nosso primeiro pôr do sol caminhando de mãos dadas.',
+                'moment_date' => 'Junho de 2024',
+            ],
+            [
+                'file_url' => '/assets/demo/coffee.webp',
+                'caption' => 'Café da manhã de sábado que virou tradição.',
+                'moment_date' => 'Setembro de 2024',
+            ],
+            [
+                'file_url' => '/assets/demo/stars.webp',
+                'caption' => 'Olhando o céu estrelado e planejando o futuro.',
+                'moment_date' => 'Janeiro de 2025',
+            ],
+        ];
+
+        $mediaStmt = $pdo->prepare('
+            INSERT INTO gift_media (gift_id, file_url, caption, moment_date, order_index, created_at)
+            VALUES (:gift_id, :file_url, :caption, :moment_date, :order_index, :created_at)
+        ');
         foreach ($photos as $idx => $photo) {
             $mediaStmt->execute([
                 'gift_id' => $giftId,

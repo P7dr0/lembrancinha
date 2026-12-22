@@ -29,6 +29,7 @@ final class GiftRepository
         $mediaStmt->execute(['gift_id' => $gift['id']]);
         $gift['photos'] = $mediaStmt->fetchAll();
         $gift['quiz'] = json_decode((string) $gift['quiz_json'], true) ?: [];
+        $gift['album'] = json_decode((string) ($gift['album_json'] ?? '{}'), true) ?: [];
 
         return $gift;
     }
@@ -89,11 +90,11 @@ final class GiftRepository
                 INSERT INTO gifts (
                     user_id, slug, edit_token, format, theme, title, partner_a, partner_b,
                     start_date, city, music_provider, music_id, music_title,
-                    letter, quiz_json, status, views_count, created_at, updated_at
+                    letter, quiz_json, album_json, status, views_count, created_at, updated_at
                 ) VALUES (
                     :user_id, :slug, :edit_token, :format, :theme, :title, :partner_a, :partner_b,
                     :start_date, :city, :music_provider, :music_id, :music_title,
-                    :letter, :quiz_json, :status, 0, :created_at, :updated_at
+                    :letter, :quiz_json, :album_json, :status, 0, :created_at, :updated_at
                 )
             ');
 
@@ -101,7 +102,7 @@ final class GiftRepository
                 'user_id' => $userId,
                 'slug' => $slug,
                 'edit_token' => $editToken,
-                'format' => 'retrospectiva',
+                'format' => $data['format'] ?? 'retrospectiva',
                 'theme' => $data['theme'],
                 'title' => $data['title'],
                 'partner_a' => $data['partner_a'],
@@ -113,6 +114,7 @@ final class GiftRepository
                 'music_title' => $data['music_title'],
                 'letter' => $data['letter'],
                 'quiz_json' => json_encode($data['quiz'], JSON_UNESCAPED_UNICODE),
+                'album_json' => json_encode($data['album'] ?? [], JSON_UNESCAPED_UNICODE),
                 'status' => 'published',
                 'created_at' => $now,
                 'updated_at' => $now,
@@ -171,6 +173,7 @@ final class GiftRepository
         try {
             $stmt = $this->pdo->prepare('
                 UPDATE gifts SET
+                    format = :format,
                     theme = :theme,
                     title = :title,
                     partner_a = :partner_a,
@@ -181,12 +184,14 @@ final class GiftRepository
                     music_title = :music_title,
                     letter = :letter,
                     quiz_json = :quiz_json,
+                    album_json = :album_json,
                     updated_at = :updated_at
                 WHERE id = :id
             ');
 
             $stmt->execute([
                 'id' => $giftId,
+                'format' => $data['format'] ?? 'retrospectiva',
                 'theme' => $data['theme'],
                 'title' => $data['title'],
                 'partner_a' => $data['partner_a'],
@@ -197,6 +202,7 @@ final class GiftRepository
                 'music_title' => $data['music_title'],
                 'letter' => $data['letter'],
                 'quiz_json' => json_encode($data['quiz'], JSON_UNESCAPED_UNICODE),
+                'album_json' => json_encode($data['album'] ?? [], JSON_UNESCAPED_UNICODE),
                 'updated_at' => $now,
             ]);
 

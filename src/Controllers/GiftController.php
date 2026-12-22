@@ -37,11 +37,15 @@ final class GiftController
         $coverPhoto = $gift['photos'][0]['file_url'] ?? '/assets/demo/sunset.webp';
         $ogImage = str_starts_with($coverPhoto, 'http') ? $coverPhoto : $baseUrl . $coverPhoto;
 
-        View::render('gift/stories', [
+        $template = ($gift['format'] ?? 'retrospectiva') === 'album'
+            ? 'gift/album'
+            : 'gift/stories';
+
+        View::render($template, [
             'pageTitle' => $gift['partner_a'] . ' & ' . $gift['partner_b'] . ' — ' . $gift['title'],
             'metaDescription' => 'Um presente especial preparado com carinho para ' . $gift['partner_b'] . '.',
             'ogImage' => $ogImage,
-            'noIndex' => $slug !== 'exemplo',
+            'noIndex' => !in_array($slug, ['exemplo', 'album-exemplo'], true),
             'gift' => $gift,
         ], null);
     }

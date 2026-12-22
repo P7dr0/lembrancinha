@@ -644,6 +644,41 @@ h1, h2, h3 {
     line-height: 1.6;
 }
 
+.format-picker {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+}
+
+.format-option {
+    border: 2px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 0.85rem 0.9rem;
+    background: var(--surface);
+    cursor: pointer;
+    text-align: left;
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.format-option strong {
+    font-size: 0.92rem;
+}
+
+.format-option span {
+    font-size: 0.78rem;
+    color: var(--ink-muted);
+    line-height: 1.35;
+}
+
+.format-option.is-selected {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+}
+
 .theme-picker {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
