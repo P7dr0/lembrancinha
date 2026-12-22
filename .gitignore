@@ -1,0 +1,15 @@
+# Storage & local data
+/storage/database/*.sqlite
+/storage/database/*.sqlite-journal
+/storage/uploads/*
+!/storage/uploads/.gitkeep
+!/storage/database/.gitkeep
+
+# Environment
+.env
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
