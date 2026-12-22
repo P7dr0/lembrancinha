@@ -32,6 +32,9 @@ final class Router
     public function dispatch(string $method, string $uri): void
     {
         $path = parse_url($uri, PHP_URL_PATH) ?: '/';
+        if ($path === '/public' || str_starts_with($path, '/public/')) {
+            $path = substr($path, strlen('/public')) ?: '/';
+        }
         if ($path !== '/' && str_ends_with($path, '/')) {
             $path = rtrim($path, '/');
         }
