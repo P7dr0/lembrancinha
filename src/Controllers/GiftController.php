@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Auth;
 use App\GiftRepository;
 use App\Security;
 use App\View;
@@ -12,6 +13,7 @@ final class GiftController
 {
     public function __construct(
         private readonly GiftRepository $repo,
+        private readonly Auth $auth,
         private readonly array $config
     ) {}
 
@@ -24,6 +26,7 @@ final class GiftController
                 'pageTitle' => 'Presente não encontrado — Lembrancinha',
                 'metaDescription' => 'Este presente não existe ou foi removido.',
                 'noIndex' => true,
+                'currentUser' => $this->auth->user(),
             ]);
             return;
         }
@@ -32,11 +35,12 @@ final class GiftController
 
         $baseUrl = Security::baseUrl($this->config);
         $coverPhoto = $gift['photos'][0]['file_url'] ?? '/assets/demo/sunset.webp';
+        $ogImage = str_starts_with($coverPhoto, 'http') ? $coverPhoto : $baseUrl . $coverPhoto;
 
         View::render('gift/stories', [
             'pageTitle' => $gift['partner_a'] . ' & ' . $gift['partner_b'] . ' — ' . $gift['title'],
             'metaDescription' => 'Um presente especial preparado com carinho para ' . $gift['partner_b'] . '.',
-            'ogImage' => $baseUrl . $coverPhoto,
+            'ogImage' => $ogImage,
             'noIndex' => $slug !== 'exemplo',
             'gift' => $gift,
         ], null);
@@ -51,12 +55,20 @@ final class GiftController
                 'pageTitle' => 'Presente não encontrado — Lembrancinha',
                 'metaDescription' => 'Este presente não existe ou foi removido.',
                 'noIndex' => true,
+                'currentUser' => $this->auth->user(),
             ]);
             return;
         }
 
         $baseUrl = Security::baseUrl($this->config);
         $shareUrl = $baseUrl . '/p/' . $gift['slug'];
+        $currentUser = $this->auth->user();
+
+        Security::startSession();
+        $sessionToken = $_SESSION['created_tokens'][$gift['slug']] ?? '';
+        $canClaim = $currentUser === null && empty($gift['user_id']) && is_string($sessionToken) && $sessionToken !== '';
+        $canEdit = ($currentUser !== null && (int) ($gift['user_id'] ?? 0) === (int) $currentUser['id'])
+            || ($sessionToken !== '' && hash_equals((string) $gift['edit_token'], (string) $sessionToken));
 
         View::render('ready', [
             'pageTitle' => 'Seu presente está pronto! — Lembrancinha',
@@ -65,6 +77,10 @@ final class GiftController
             'gift' => $gift,
             'shareUrl' => $shareUrl,
             'adsEnabled' => (bool) ($this->config['ads']['enabled'] ?? false),
+            'currentUser' => $currentUser,
+            'canClaim' => $canClaim,
+            'claimToken' => $canClaim ? $sessionToken : '',
+            'canEdit' => $canEdit,
         ]);
     }
 }

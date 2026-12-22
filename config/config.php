@@ -18,12 +18,31 @@ return [
         'password' => getenv('DB_PASSWORD') ?: '',
     ],
 
+    // Storage driver: 'local' or 'r2' (Cloudflare R2 S3-compatible, zero egress)
+    'storage' => [
+        'driver' => getenv('STORAGE_DRIVER') ?: 'local',
+        'local_dir' => __DIR__ . '/../storage/uploads',
+        'r2' => [
+            'account_id' => (string) (getenv('R2_ACCOUNT_ID') ?: ''),
+            'access_key_id' => (string) (getenv('R2_ACCESS_KEY_ID') ?: ''),
+            'secret_access_key' => (string) (getenv('R2_SECRET_ACCESS_KEY') ?: ''),
+            'bucket' => (string) (getenv('R2_BUCKET') ?: ''),
+            'public_url' => rtrim((string) (getenv('R2_PUBLIC_URL') ?: ''), '/'),
+        ],
+    ],
+
     // Upload limits (client already compresses to WebP ~100KB)
     'uploads' => [
         'dir' => __DIR__ . '/../storage/uploads',
         'max_photos_per_gift' => 15,
         'max_file_bytes' => 2 * 1024 * 1024, // 2 MB server safety cap
         'allowed_mimes' => ['image/webp', 'image/jpeg', 'image/png'],
+    ],
+
+    // Optional Cloudflare Turnstile anti-bot (free)
+    'turnstile' => [
+        'site_key' => (string) (getenv('TURNSTILE_SITE_KEY') ?: ''),
+        'secret_key' => (string) (getenv('TURNSTILE_SECRET_KEY') ?: ''),
     ],
 
     // Optional Google AdSense client ID (left empty until configured; NEVER shown inside /p/{slug})

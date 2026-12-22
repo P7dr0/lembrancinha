@@ -2,18 +2,18 @@
 
 Plataforma **100% gratuita** em **PHP 8.2+ puro** para criar e compartilhar presentes digitais emocionantes (Retrospectiva Animada em Stories, e em breve Álbum Livro 3D).
 
-## Recursos da Fase 1 (MVP)
+## Recursos Implementados
+
+### Fase 1 — MVP Retrospectiva em Stories
 - **Zero dependências externas no backend**: PHP 8.2+ puro com autoloader PSR-4, roteador próprio e PDO (SQLite por padrão em dev, pronto para MySQL em produção).
-- **Retrospectiva em Stories (`/p/{slug}`)**:
-  - 4 temas visuais (`Vinho`, `Noite`, `Vintage`, `Botânico`).
-  - Contador de tempo juntos ao vivo (anos, meses, dias, horas, minutos e segundos).
-  - Mapa estelar e fase real da lua daquela noite (calculado em JS no navegador).
-  - Trilha sonora via **YouTube IFrame API** (zero custo de banda e sem direitos autorais).
-  - Galeria de momentos com compressão automática para **WebP** no navegador antes do upload.
-  - Quiz interativo do casal e carta de amor dentro de envelope lacrado.
-  - Experiência 100% limpa e sem anúncios para quem recebe.
-- **Editor guiado (`/criar`)** com prévia ao vivo em moldura de celular.
-- **Entrega (`/pronto/{slug}`)**: link exclusivo, envio no WhatsApp, QR Code em PNG e cartão pronto para imprimir.
+- **Retrospectiva em Stories (`/p/{slug}`)**: 4 temas (`Vinho`, `Noite`, `Vintage`, `Botânico`), contador ao vivo, mapa estelar + fase real da lua em Canvas, música via **YouTube IFrame API**, galeria de momentos com compressão automática **WebP** no navegador, quiz interativo e carta em envelope lacrado.
+- **Entrega (`/pronto/{slug}`)**: link exclusivo, envio no WhatsApp, QR Code em PNG (gerador local em JS puro, sem CDN) e cartão pronto para imprimir.
+
+### Fase 2 — Contas, Painel, Cloudflare R2 & Segurança Pública
+- **Contas de criador (`/entrar`, `/cadastrar`, `/sair`)**: senhas com `password_hash`, CSRF e proteção de sessão. Presentes criados sem login podem ser vinculados à conta na tela `/pronto/{slug}`.
+- **Painel Meus Presentes (`/meus-presentes`)**: visão dos seus presentes, contagem de aberturas, atalho de QR Code, **edição completa (`/editar/{slug}`)** mantendo o mesmo link/QR Code, e **exclusão definitiva** (apagando também as fotos no storage).
+- **Storage plugável (Local ou Cloudflare R2)**: driver `R2Storage` implementado com **AWS Signature Version 4 em PHP puro** (zero Composer, egress gratuito).
+- **Proteção anti-abuso**: rate-limiting persistido no banco (`rate_limits`) para login, uploads e criação + integração pronta com **Cloudflare Turnstile** via variáveis de ambiente.
 
 ## Como rodar localmente
 
@@ -27,8 +27,15 @@ Acesse:
 - Landing page: `http://localhost:8080/`
 - Exemplo real pré-populado: `http://localhost:8080/p/exemplo`
 - Criar presente: `http://localhost:8080/criar`
+- Entrar / Cadastrar: `http://localhost:8080/entrar` · `http://localhost:8080/cadastrar`
 
-## Deploy em produção (Hospedagem PHP / VPS)
-1. Aponte o DocumentRoot do Apache/Nginx para a pasta `public/`.
-2. Configure as variáveis de ambiente para MySQL (`DB_DRIVER=mysql`, `DB_HOST`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`) e `APP_URL`.
-3. Dê permissão de escrita em `storage/uploads` (e `storage/database` se usar SQLite).
+## Variáveis de Ambiente para Produção
+
+| Variável | Descrição | Padrão |
+|---|---|---|
+| `APP_URL` | URL pública do site (ex: `https://lembrancinha.com.br`) | auto-detect |
+| `DB_DRIVER` | `sqlite` ou `mysql` | `sqlite` |
+| `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Credenciais MySQL | — |
+| `STORAGE_DRIVER` | `local` ou `r2` (Cloudflare R2) | `local` |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_URL` | Credenciais Cloudflare R2 | — |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Chaves Cloudflare Turnstile (anti-bot gratuito) | desativado |

@@ -6,6 +6,8 @@
 
     const csrfToken = form.getAttribute('data-csrf') || '';
     const maxPhotos = parseInt(form.getAttribute('data-max-photos') || '15', 10);
+    const submitUrl = form.getAttribute('data-submit-url') || '/api/gifts';
+    const isEdit = form.getAttribute('data-is-edit') === '1';
 
     const panels = Array.from(document.querySelectorAll('.step-panel'));
     const progressBtns = Array.from(document.querySelectorAll('#wizard-progress button'));
@@ -42,8 +44,20 @@
     const previewOverlay = document.getElementById('preview-overlay');
 
     let currentStep = 0;
-    const uploadedPhotos = []; // { file_url, caption, moment_date }
-    const quizItems = [];      // { question, options: [a,b,c], answer }
+    const uploadedPhotos = Array.isArray(window.__INITIAL_PHOTOS__)
+        ? window.__INITIAL_PHOTOS__.map((p) => ({
+            file_url: p.file_url || '',
+            caption: p.caption || '',
+            moment_date: p.moment_date || '',
+        }))
+        : [];
+    const quizItems = Array.isArray(window.__INITIAL_QUIZ__)
+        ? window.__INITIAL_QUIZ__.map((q) => ({
+            question: q.question || '',
+            options: Array.isArray(q.options) ? q.options.slice(0, 3) : ['', '', ''],
+            answer: typeof q.answer === 'number' ? q.answer : 0,
+        }))
+        : [];
 
     const THEME_OVERLAYS = {
         vinho: 'linear-gradient(180deg, rgba(42,12,20,0.2) 0%, rgba(42,12,20,0.88) 100%)',
@@ -370,9 +384,10 @@
         }
 
         publishBtn.disabled = true;
-        publishBtn.textContent = 'Publicando...';
+        publishBtn.textContent = isEdit ? 'Salvando...' : 'Publicando...';
 
         try {
+            const turnstileEl = form.querySelector('input[name="cf-turnstile-response"]');
             const payload = {
                 partner_a: partnerAInput.value.trim(),
                 partner_b: partnerBInput.value.trim(),
@@ -385,9 +400,10 @@
                 letter: letterInput.value.trim(),
                 photos: uploadedPhotos,
                 quiz: quizItems,
+                turnstile_token: turnstileEl ? turnstileEl.value : '',
             };
 
-            const res = await fetch('/api/gifts', {
+            const res = await fetch(submitUrl, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -398,16 +414,18 @@
 
             const data = await res.json();
             if (!res.ok) {
-                throw new Error(data.error || 'Não foi possível publicar sua retrospectiva.');
+                throw new Error(data.error || 'Não foi possível salvar sua retrospectiva.');
             }
 
             window.location.href = data.ready_url;
         } catch (err) {
-            showError(err.message || 'Ocorreu um erro ao publicar. Tente novamente.');
+            showError(err.message || 'Ocorreu um erro ao salvar. Tente novamente.');
             publishBtn.disabled = false;
-            publishBtn.textContent = 'Publicar grátis ✦';
+            publishBtn.textContent = isEdit ? 'Salvar alterações ✦' : 'Publicar grátis ✦';
         }
     });
 
+    renderPhotos();
+    renderQuiz();
     updatePreview();
 })();

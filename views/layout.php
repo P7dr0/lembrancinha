@@ -43,9 +43,18 @@ $ogImage = $ogImage ?? '';
 
             <nav class="site-nav" aria-label="Navegação principal">
                 <a href="/#como-funciona">Como funciona</a>
-                <a href="/#o-que-vem">O que vem dentro</a>
                 <a href="/p/exemplo">Ver exemplo</a>
-                <a href="/criar" class="btn btn-primary btn-sm">Criar grátis</a>
+                <?php if (!empty($currentUser)): ?>
+                    <a href="/meus-presentes">Meus presentes</a>
+                    <a href="/criar" class="btn btn-primary btn-sm">Criar grátis</a>
+                    <form method="POST" action="/sair" style="display:inline;margin:0;">
+                        <input type="hidden" name="_csrf" value="<?= Security::e(Security::csrfToken()) ?>">
+                        <button type="submit" class="btn btn-ghost btn-sm">Sair</button>
+                    </form>
+                <?php else: ?>
+                    <a href="/entrar">Entrar</a>
+                    <a href="/criar" class="btn btn-primary btn-sm">Criar grátis</a>
+                <?php endif; ?>
             </nav>
         </div>
     </header>

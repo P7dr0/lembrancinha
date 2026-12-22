@@ -4,16 +4,33 @@ declare(strict_types=1);
 
 namespace App;
 
+use App\Storage\LocalStorage;
+use App\Storage\R2Storage;
+use App\Storage\StorageInterface;
 use RuntimeException;
 
 final class UploadService
 {
-    public function __construct(private readonly array $config) {}
+    private readonly StorageInterface $storage;
 
-    /**
-     * Saves an uploaded image (already WebP-compressed in browser) safely to local storage.
-     * Returns the public URL path (/uploads/YYYY-MM/filename.ext).
-     */
+    public function __construct(private readonly array $config)
+    {
+        $driver = (string) ($config['storage']['driver'] ?? 'local');
+        if ($driver === 'r2') {
+            $r2 = $config['storage']['r2'];
+            $this->storage = new R2Storage(
+                (string) $r2['account_id'],
+                (string) $r2['access_key_id'],
+                (string) $r2['secret_access_key'],
+                (string) $r2['bucket'],
+                (string) $r2['public_url']
+            );
+        } else {
+            $dir = (string) ($config['storage']['local_dir'] ?? $config['uploads']['dir']);
+            $this->storage = new LocalStorage($dir);
+        }
+    }
+
     public function saveUploadedImage(array $file): string
     {
         if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
@@ -41,23 +58,29 @@ final class UploadService
             default => throw new RuntimeException('Formato não suportado.'),
         };
 
-        $subDir = gmdate('Y-m');
-        $targetDir = rtrim((string) $this->config['uploads']['dir'], '/') . '/' . $subDir;
-        if (!is_dir($targetDir) && !mkdir($targetDir, 0775, true) && !is_dir($targetDir)) {
-            throw new RuntimeException('Não foi possível criar diretório de upload.');
+        $contents = file_get_contents($tmpPath);
+        if ($contents === false) {
+            throw new RuntimeException('Não foi possível ler o arquivo enviado.');
         }
 
-        $filename = bin2hex(random_bytes(12)) . '.' . $ext;
-        $targetPath = $targetDir . '/' . $filename;
+        $key = gmdate('Y-m') . '/' . bin2hex(random_bytes(12)) . '.' . $ext;
+        return $this->storage->put($key, $contents, $mime);
+    }
 
-        if (!move_uploaded_file($tmpPath, $targetPath)) {
-            // Fallback for non-SAPI / test environments
-            if (!rename($tmpPath, $targetPath)) {
-                throw new RuntimeException('Falha ao salvar a imagem no servidor.');
-            }
+    public function isAllowedPhotoUrl(string $url): bool
+    {
+        if (str_starts_with($url, '/assets/demo/')) {
+            return true;
         }
+        return $this->storage->isValidUrl($url);
+    }
 
-        return '/uploads/' . $subDir . '/' . $filename;
+    public function deletePhotoByUrl(string $url): void
+    {
+        if (str_starts_with($url, '/assets/demo/')) {
+            return;
+        }
+        $this->storage->deleteByUrl($url);
     }
 
     public function serveUpload(string $subDir, string $filename): void
@@ -67,7 +90,8 @@ final class UploadService
             exit;
         }
 
-        $fullPath = rtrim((string) $this->config['uploads']['dir'], '/') . '/' . $subDir . '/' . $filename;
+        $dir = (string) ($this->config['storage']['local_dir'] ?? $this->config['uploads']['dir']);
+        $fullPath = rtrim($dir, '/') . '/' . $subDir . '/' . $filename;
         if (!is_file($fullPath)) {
             http_response_code(404);
             exit;

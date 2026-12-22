@@ -58,8 +58,27 @@ final class Database
             : 'INTEGER PRIMARY KEY AUTOINCREMENT';
 
         $pdo->exec("
+            CREATE TABLE IF NOT EXISTS users (
+                id {$autoId},
+                name VARCHAR(80) NOT NULL,
+                email VARCHAR(160) NOT NULL UNIQUE,
+                password_hash VARCHAR(255) NOT NULL,
+                created_at VARCHAR(32) NOT NULL
+            )
+        ");
+
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS rate_limits (
+                bucket_key VARCHAR(64) PRIMARY KEY,
+                hits INTEGER NOT NULL DEFAULT 1,
+                reset_at INTEGER NOT NULL
+            )
+        ");
+
+        $pdo->exec("
             CREATE TABLE IF NOT EXISTS gifts (
                 id {$autoId},
+                user_id INTEGER NULL,
                 slug VARCHAR(80) NOT NULL UNIQUE,
                 edit_token VARCHAR(64) NOT NULL,
                 format VARCHAR(32) NOT NULL DEFAULT 'retrospectiva',
@@ -81,6 +100,9 @@ final class Database
             )
         ");
 
+        // Safe migration for existing Phase 1 databases without user_id column
+        self::ensureGiftsUserIdColumn($pdo, $driver);
+
         $pdo->exec("
             CREATE TABLE IF NOT EXISTS gift_media (
                 id {$autoId},
@@ -93,6 +115,24 @@ final class Database
                 FOREIGN KEY (gift_id) REFERENCES gifts(id) ON DELETE CASCADE
             )
         ");
+    }
+
+    private static function ensureGiftsUserIdColumn(PDO $pdo, string $driver): void
+    {
+        if ($driver === 'sqlite') {
+            $cols = $pdo->query('PRAGMA table_info(gifts)')->fetchAll();
+            foreach ($cols as $col) {
+                if (($col['name'] ?? '') === 'user_id') {
+                    return;
+                }
+            }
+            $pdo->exec('ALTER TABLE gifts ADD COLUMN user_id INTEGER NULL');
+        } else {
+            $stmt = $pdo->query("SHOW COLUMNS FROM gifts LIKE 'user_id'");
+            if (!$stmt->fetch()) {
+                $pdo->exec('ALTER TABLE gifts ADD COLUMN user_id INT UNSIGNED NULL AFTER id');
+            }
+        }
     }
 
     private static function seedDemoIfMissing(PDO $pdo): void

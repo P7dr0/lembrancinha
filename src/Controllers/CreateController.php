@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Auth;
 use App\GiftRepository;
+use App\RateLimiter;
 use App\Security;
+use App\TurnstileVerifier;
 use App\UploadService;
 use App\View;
 
@@ -16,6 +19,9 @@ final class CreateController
     public function __construct(
         private readonly GiftRepository $repo,
         private readonly UploadService $uploads,
+        private readonly Auth $auth,
+        private readonly RateLimiter $limiter,
+        private readonly TurnstileVerifier $turnstile,
         private readonly array $config
     ) {}
 
@@ -27,6 +33,36 @@ final class CreateController
             'csrfToken' => Security::csrfToken(),
             'maxPhotos' => (int) $this->config['uploads']['max_photos_per_gift'],
             'adsEnabled' => (bool) ($this->config['ads']['enabled'] ?? false),
+            'turnstileSiteKey' => $this->turnstile->isEnabled() ? $this->turnstile->siteKey() : '',
+            'currentUser' => $this->auth->user(),
+            'editGift' => null,
+        ]);
+    }
+
+    public function showEdit(string $slug): void
+    {
+        $gift = $this->repo->findBySlug($slug);
+        if ($gift === null || !$this->canManage($gift)) {
+            http_response_code(403);
+            View::render('errors/404', [
+                'pageTitle' => 'Acesso não permitido — Lembrancinha',
+                'metaDescription' => 'Entre na conta criadora para editar este presente.',
+                'noIndex' => true,
+                'currentUser' => $this->auth->user(),
+            ]);
+            return;
+        }
+
+        View::render('create', [
+            'pageTitle' => 'Editar Presente — Lembrancinha',
+            'metaDescription' => 'Atualize fotos, textos, música ou quiz do seu presente mantendo o mesmo link e QR Code.',
+            'noIndex' => true,
+            'csrfToken' => Security::csrfToken(),
+            'maxPhotos' => (int) $this->config['uploads']['max_photos_per_gift'],
+            'adsEnabled' => false,
+            'turnstileSiteKey' => '',
+            'currentUser' => $this->auth->user(),
+            'editGift' => $gift,
         ]);
     }
 
@@ -35,6 +71,11 @@ final class CreateController
         $token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($_POST['_csrf'] ?? '');
         if (!Security::verifyCsrf(is_string($token) ? $token : null)) {
             View::json(['error' => 'Sessão expirada. Recarregue a página e tente novamente.'], 403);
+            return;
+        }
+
+        if (!$this->limiter->allow('upload', 45, 3600)) {
+            View::json(['error' => 'Muitos uploads em pouco tempo. Aguarde alguns minutos.'], 429);
             return;
         }
 
@@ -59,13 +100,127 @@ final class CreateController
             return;
         }
 
-        $raw = file_get_contents('php://input');
-        $input = json_decode((string) $raw, true);
-        if (!is_array($input)) {
+        if (!$this->limiter->allow('create_gift', 10, 3600)) {
+            View::json(['error' => 'Limite de criação por hora atingido. Tente novamente mais tarde.'], 429);
+            return;
+        }
+
+        $input = $this->decodeJsonBody();
+        if ($input === null) {
             View::json(['error' => 'Dados inválidos.'], 400);
             return;
         }
 
+        if (!$this->turnstile->verify(is_string($input['turnstile_token'] ?? null) ? $input['turnstile_token'] : null)) {
+            View::json(['error' => 'Verificação anti-robô falhou. Recarregue e tente novamente.'], 422);
+            return;
+        }
+
+        $parsed = $this->validateAndSanitize($input);
+        if (isset($parsed['error'])) {
+            View::json(['error' => $parsed['error']], 422);
+            return;
+        }
+
+        $created = $this->repo->create($parsed['data'], $parsed['photos'], $this->auth->id());
+
+        // Store edit_token in session so creator can immediately claim/edit on /pronto/{slug}
+        Security::startSession();
+        $_SESSION['created_tokens'][$created['slug']] = $created['edit_token'];
+
+        View::json([
+            'slug' => $created['slug'],
+            'ready_url' => '/pronto/' . $created['slug'],
+            'gift_url' => '/p/' . $created['slug'],
+        ], 201);
+    }
+
+    public function updateGift(string $slug): void
+    {
+        $token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
+        if (!Security::verifyCsrf(is_string($token) ? $token : null)) {
+            View::json(['error' => 'Sessão expirada. Recarregue a página e tente novamente.'], 403);
+            return;
+        }
+
+        $gift = $this->repo->findBySlug($slug);
+        if ($gift === null || !$this->canManage($gift)) {
+            View::json(['error' => 'Você não tem permissão para editar este presente.'], 403);
+            return;
+        }
+
+        $input = $this->decodeJsonBody();
+        if ($input === null) {
+            View::json(['error' => 'Dados inválidos.'], 400);
+            return;
+        }
+
+        $parsed = $this->validateAndSanitize($input);
+        if (isset($parsed['error'])) {
+            View::json(['error' => $parsed['error']], 422);
+            return;
+        }
+
+        $removedUrls = $this->repo->update((int) $gift['id'], $parsed['data'], $parsed['photos']);
+        foreach ($removedUrls as $url) {
+            $this->uploads->deletePhotoByUrl($url);
+        }
+
+        View::json([
+            'slug' => $slug,
+            'ready_url' => '/pronto/' . $slug,
+            'gift_url' => '/p/' . $slug,
+        ]);
+    }
+
+    public function deleteGift(string $slug): void
+    {
+        $token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
+        if (!Security::verifyCsrf(is_string($token) ? $token : null)) {
+            View::json(['error' => 'Sessão expirada.'], 403);
+            return;
+        }
+
+        $gift = $this->repo->findBySlug($slug);
+        if ($gift === null || $slug === 'exemplo' || !$this->canManage($gift)) {
+            View::json(['error' => 'Você não tem permissão para excluir este presente.'], 403);
+            return;
+        }
+
+        $urls = $this->repo->delete((int) $gift['id']);
+        foreach ($urls as $url) {
+            $this->uploads->deletePhotoByUrl($url);
+        }
+
+        View::json(['deleted' => true]);
+    }
+
+    private function canManage(array $gift): bool
+    {
+        if (($gift['slug'] ?? '') === 'exemplo') {
+            return false;
+        }
+        $userId = $this->auth->id();
+        if ($userId !== null && (int) ($gift['user_id'] ?? 0) === $userId) {
+            return true;
+        }
+        Security::startSession();
+        $sessionToken = $_SESSION['created_tokens'][$gift['slug']] ?? '';
+        return is_string($sessionToken) && $sessionToken !== '' && hash_equals((string) $gift['edit_token'], $sessionToken);
+    }
+
+    private function decodeJsonBody(): ?array
+    {
+        $raw = file_get_contents('php://input');
+        $input = json_decode((string) $raw, true);
+        return is_array($input) ? $input : null;
+    }
+
+    /**
+     * @return array{error?: string, data?: array<string, mixed>, photos?: array<int, array{file_url: string, caption: string, moment_date: string}>}
+     */
+    private function validateAndSanitize(array $input): array
+    {
         $partnerA = trim((string) ($input['partner_a'] ?? ''));
         $partnerB = trim((string) ($input['partner_b'] ?? ''));
         $title = trim((string) ($input['title'] ?? 'Nossa História'));
@@ -77,22 +232,17 @@ final class CreateController
         $letter = trim((string) ($input['letter'] ?? ''));
 
         if ($partnerA === '' || $partnerB === '') {
-            View::json(['error' => 'Informe os nomes do casal.'], 422);
-            return;
+            return ['error' => 'Informe os nomes do casal.'];
         }
-
         if ($startDate === '') {
-            View::json(['error' => 'Informe a data em que tudo começou.'], 422);
-            return;
+            return ['error' => 'Informe a data em que tudo começou.'];
         }
-
         if (!in_array($theme, self::ALLOWED_THEMES, true)) {
             $theme = 'vinho';
         }
 
         $musicId = Security::extractYouTubeId($musicUrl);
 
-        // Sanitize photos
         $maxPhotos = (int) $this->config['uploads']['max_photos_per_gift'];
         $photosInput = is_array($input['photos'] ?? null) ? array_slice($input['photos'], 0, $maxPhotos) : [];
         $photos = [];
@@ -101,8 +251,7 @@ final class CreateController
                 continue;
             }
             $fileUrl = trim((string) ($p['file_url'] ?? ''));
-            // Only allow local uploaded or demo assets
-            if ($fileUrl === '' || (!str_starts_with($fileUrl, '/uploads/') && !str_starts_with($fileUrl, '/assets/demo/'))) {
+            if ($fileUrl === '' || !$this->uploads->isAllowedPhotoUrl($fileUrl)) {
                 continue;
             }
             $photos[] = [
@@ -112,7 +261,6 @@ final class CreateController
             ];
         }
 
-        // Sanitize quiz
         $quizInput = is_array($input['quiz'] ?? null) ? array_slice($input['quiz'], 0, 5) : [];
         $quiz = [];
         foreach ($quizInput as $q) {
@@ -138,23 +286,20 @@ final class CreateController
             }
         }
 
-        $created = $this->repo->create([
-            'theme' => $theme,
-            'title' => mb_substr($title !== '' ? $title : 'Nossa História', 0, 160),
-            'partner_a' => mb_substr($partnerA, 0, 80),
-            'partner_b' => mb_substr($partnerB, 0, 80),
-            'start_date' => mb_substr($startDate, 0, 32),
-            'city' => mb_substr($city !== '' ? $city : 'Brasil', 0, 120),
-            'music_id' => $musicId,
-            'music_title' => mb_substr($musicTitle, 0, 160),
-            'letter' => mb_substr($letter, 0, 5000),
-            'quiz' => $quiz,
-        ], $photos);
-
-        View::json([
-            'slug' => $created['slug'],
-            'ready_url' => '/pronto/' . $created['slug'],
-            'gift_url' => '/p/' . $created['slug'],
-        ], 201);
+        return [
+            'data' => [
+                'theme' => $theme,
+                'title' => mb_substr($title !== '' ? $title : 'Nossa História', 0, 160),
+                'partner_a' => mb_substr($partnerA, 0, 80),
+                'partner_b' => mb_substr($partnerB, 0, 80),
+                'start_date' => mb_substr($startDate, 0, 32),
+                'city' => mb_substr($city !== '' ? $city : 'Brasil', 0, 120),
+                'music_id' => $musicId,
+                'music_title' => mb_substr($musicTitle, 0, 160),
+                'letter' => mb_substr($letter, 0, 5000),
+                'quiz' => $quiz,
+            ],
+            'photos' => $photos,
+        ];
     }
 }

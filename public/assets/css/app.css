@@ -828,10 +828,127 @@ h1, h2, h3 {
     margin: 2rem auto;
 }
 
+/* Auth & Dashboard */
+.auth-wrap {
+    max-width: 460px;
+    margin: 1rem auto;
+}
+
+.auth-switch {
+    text-align: center;
+    font-size: 0.9rem;
+    color: var(--ink-muted);
+    margin: 1.25rem 0 0;
+}
+
+.auth-switch a {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.dashboard-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 2rem;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 3rem 1.5rem;
+}
+
+.gifts-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.5rem;
+}
+
+.gift-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+}
+
+.gift-card-cover {
+    position: relative;
+    display: block;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    background: #231519;
+}
+
+.gift-card-cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.28s ease;
+}
+
+.gift-card:hover .gift-card-cover img {
+    transform: scale(1.04);
+}
+
+.gift-theme-pill {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    background: rgba(20, 10, 14, 0.72);
+    color: #FFF;
+    backdrop-filter: blur(6px);
+}
+
+.gift-card-body {
+    padding: 1.2rem;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+}
+
+.gift-card-meta {
+    font-size: 0.78rem;
+    color: var(--ink-muted);
+    margin: 0 0 0.3rem;
+}
+
+.gift-card-body h3 {
+    font-size: 1.3rem;
+    margin-bottom: 0.2rem;
+}
+
+.gift-card-title {
+    font-size: 0.88rem;
+    color: var(--ink-muted);
+    margin: 0 0 1.1rem;
+}
+
+.gift-card-actions {
+    margin-top: auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+}
+
+.btn-danger:hover {
+    color: #9B1C2E;
+    background: rgba(155, 28, 46, 0.1);
+}
+
 @media (max-width: 900px) {
     .hero-grid,
     .wizard-layout,
-    .ready-grid {
+    .ready-grid,
+    .gifts-grid {
         grid-template-columns: 1fr;
     }
 

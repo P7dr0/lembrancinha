@@ -34,7 +34,24 @@ $whatsappText = rawurlencode("Preparei uma surpresa especial para você ♥ Abre
                 <div style="padding-top:1.25rem; border-top:1px solid var(--border); display:flex; flex-wrap:wrap; gap:0.75rem;">
                     <button type="button" class="btn btn-secondary btn-sm" id="download-qr-btn">Baixar QR Code (PNG)</button>
                     <button type="button" class="btn btn-secondary btn-sm" id="print-card-btn">Imprimir cartão</button>
+                    <?php if (!empty($canEdit)): ?>
+                    <a href="/editar/<?= Security::e($gift['slug']) ?>" class="btn btn-secondary btn-sm">Editar presente</a>
+                    <?php endif; ?>
+                    <?php if (!empty($currentUser)): ?>
+                    <a href="/meus-presentes" class="btn btn-ghost btn-sm">Meus presentes</a>
+                    <?php endif; ?>
                 </div>
+
+                <?php if (!empty($canClaim)): ?>
+                <div style="margin-top:1.25rem; padding:1rem; border-radius:12px; background:var(--bg-tinted); font-size:0.88rem;">
+                    <strong>Quer editar este presente no futuro?</strong><br>
+                    Crie uma conta grátis agora para vinculá-lo ao seu painel (mantendo o mesmo link e QR Code):
+                    <div style="margin-top:0.65rem; display:flex; gap:0.5rem; flex-wrap:wrap;">
+                        <a href="/cadastrar?claim=<?= urlencode((string) $gift['slug']) ?>&amp;token=<?= urlencode((string) $claimToken) ?>" class="btn btn-primary btn-sm">Salvar na minha conta grátis</a>
+                        <a href="/entrar?claim=<?= urlencode((string) $gift['slug']) ?>&amp;token=<?= urlencode((string) $claimToken) ?>" class="btn btn-secondary btn-sm">Já tenho conta</a>
+                    </div>
+                </div>
+                <?php endif; ?>
             </div>
 
             <div class="printable-card" id="printable-card" data-share-url="<?= Security::e($shareUrl) ?>" data-couple="<?= Security::e($gift['partner_a'] . ' & ' . $gift['partner_b']) ?>">
