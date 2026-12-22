@@ -45,8 +45,3 @@ Acesse:
 | `STORAGE_DRIVER` | `local` ou `r2` (Cloudflare R2) | `local` |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_URL` | Credenciais Cloudflare R2 | — |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Chaves Cloudflare Turnstile (anti-bot gratuito) | desativado |
-
-## Deploy rápido no InfinityFree (Hospedagem PHP Gratuita)
-1. Copie `config/local.example.php` para `config/local.php` e preencha `base_url` e os 4 dados do MySQL do painel da InfinityFree.
-2. Envie via FTP (FileZilla) para dentro de `/htdocs/`: `.htaccess`, `config/`, `public/`, `src/`, `storage/` e `views/`.
-3. Confirme que o PHP da conta está em **8.2+** e acesse o domínio — as tabelas MySQL e os exemplos `/p/exemplo` e `/p/album-exemplo` são criados automaticamente na primeira visita.
