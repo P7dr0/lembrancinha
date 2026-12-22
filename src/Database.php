@@ -54,9 +54,12 @@ final class Database
 
     private static function migrate(PDO $pdo, string $driver): void
     {
-        $autoId = $driver === 'mysql'
+        $isMysql = $driver === 'mysql';
+        $autoId = $isMysql
             ? 'INT UNSIGNED AUTO_INCREMENT PRIMARY KEY'
             : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+        $fkInt = $isMysql ? 'INT UNSIGNED' : 'INTEGER';
+        $tableOpts = $isMysql ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci' : '';
 
         $pdo->exec("
             CREATE TABLE IF NOT EXISTS users (
@@ -65,7 +68,7 @@ final class Database
                 email VARCHAR(160) NOT NULL UNIQUE,
                 password_hash VARCHAR(255) NOT NULL,
                 created_at VARCHAR(32) NOT NULL
-            )
+            ){$tableOpts}
         ");
 
         $pdo->exec("
@@ -73,13 +76,13 @@ final class Database
                 bucket_key VARCHAR(64) PRIMARY KEY,
                 hits INTEGER NOT NULL DEFAULT 1,
                 reset_at INTEGER NOT NULL
-            )
+            ){$tableOpts}
         ");
 
         $pdo->exec("
             CREATE TABLE IF NOT EXISTS gifts (
                 id {$autoId},
-                user_id INTEGER NULL,
+                user_id {$fkInt} NULL,
                 slug VARCHAR(80) NOT NULL UNIQUE,
                 edit_token VARCHAR(64) NOT NULL,
                 format VARCHAR(32) NOT NULL DEFAULT 'retrospectiva',
@@ -94,12 +97,12 @@ final class Database
                 music_title VARCHAR(160) NOT NULL DEFAULT '',
                 letter TEXT NOT NULL,
                 quiz_json TEXT NOT NULL,
-                album_json TEXT NOT NULL DEFAULT '{}',
+                album_json TEXT NULL,
                 status VARCHAR(24) NOT NULL DEFAULT 'published',
                 views_count INTEGER NOT NULL DEFAULT 0,
                 created_at VARCHAR(32) NOT NULL,
                 updated_at VARCHAR(32) NOT NULL
-            )
+            ){$tableOpts}
         ");
 
         // Safe migrations for existing databases
@@ -109,14 +112,14 @@ final class Database
         $pdo->exec("
             CREATE TABLE IF NOT EXISTS gift_media (
                 id {$autoId},
-                gift_id INTEGER NOT NULL,
+                gift_id {$fkInt} NOT NULL,
                 file_url VARCHAR(255) NOT NULL,
                 caption VARCHAR(240) NOT NULL DEFAULT '',
                 moment_date VARCHAR(40) NOT NULL DEFAULT '',
                 order_index INTEGER NOT NULL DEFAULT 0,
                 created_at VARCHAR(32) NOT NULL,
                 FOREIGN KEY (gift_id) REFERENCES gifts(id) ON DELETE CASCADE
-            )
+            ){$tableOpts}
         ");
     }
 
@@ -166,11 +169,11 @@ final class Database
             INSERT INTO gifts (
                 slug, edit_token, format, theme, title, partner_a, partner_b,
                 start_date, city, music_provider, music_id, music_title,
-                letter, quiz_json, status, views_count, created_at, updated_at
+                letter, quiz_json, album_json, status, views_count, created_at, updated_at
             ) VALUES (
                 :slug, :edit_token, :format, :theme, :title, :partner_a, :partner_b,
                 :start_date, :city, :music_provider, :music_id, :music_title,
-                :letter, :quiz_json, :status, :views_count, :created_at, :updated_at
+                :letter, :quiz_json, :album_json, :status, :views_count, :created_at, :updated_at
             )
         ');
 
@@ -189,6 +192,7 @@ final class Database
             'music_title' => 'Until I Found You — Stephen Sanchez',
             'letter' => $letter,
             'quiz_json' => json_encode($quiz, JSON_UNESCAPED_UNICODE),
+            'album_json' => '{}',
             'status' => 'published',
             'views_count' => 0,
             'created_at' => $now,

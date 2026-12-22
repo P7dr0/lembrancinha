@@ -1,0 +1,16 @@
+# Root .htaccess for shared PHP hosting (InfinityFree / cPanel / Apache)
+# Routes all public traffic into /public while blocking direct access to private app folders.
+
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Block direct access to sensitive directories and files
+    RewriteRule ^(config|src|storage|views|\.git)(/.*)?$ - [F,L,NC]
+    RewriteRule ^(\.env|\.gitignore|README\.md)$ - [F,L,NC]
+
+    # Route everything else internally to /public
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

@@ -5,8 +5,9 @@
 !/storage/uploads/.gitkeep
 !/storage/database/.gitkeep
 
-# Environment
+# Environment & local production secrets
 .env
+/config/local.php
 
 # OS & Editors
 .DS_Store

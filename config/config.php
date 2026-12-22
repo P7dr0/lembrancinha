@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-return [
+$config = [
     'app_name' => 'Lembrancinha',
     'app_tagline' => 'Presentes digitais gratuitos que emocionam',
     'base_url' => rtrim((string) (getenv('APP_URL') ?: ''), '/'),
@@ -51,3 +51,15 @@ return [
         'client_id' => (string) (getenv('ADSENSE_CLIENT_ID') ?: ''),
     ],
 ];
+
+$localConfigFile = __DIR__ . '/local.php';
+if (is_file($localConfigFile)) {
+    $local = require $localConfigFile;
+    if (is_array($local)) {
+        $config = array_replace_recursive($config, $local);
+    }
+}
+
+$config['base_url'] = rtrim((string) ($config['base_url'] ?? ''), '/');
+
+return $config;
